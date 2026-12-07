@@ -1,0 +1,4 @@
+# Obsidian UI state changes constantly; keep settings, skip layout
+.obsidian/workspace*.json
+.obsidian/cache
+.trash/

@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import stat
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -11,7 +12,9 @@ import brain
 tmp = Path(tempfile.mkdtemp(dir=Path(__file__).parent, prefix="tmp-test-"))
 try:
     vault, home = tmp / "vault", tmp / "home"
-    brain.init(vault)
+    bare = tmp / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+    brain.init(vault, remote=str(bare))
     (home / "a").mkdir(parents=True)
     (home / "b").mkdir()
     (home / "a" / "AGENTS.md").write_text("# my own rules\n", "utf-8")
@@ -33,9 +36,22 @@ try:
     a = (home / "a" / "AGENTS.md").read_text("utf-8")
     assert a.startswith("# my own rules") and a.count(brain.START) == 1 and "Demo session" in a and "`one`" in a, a
     b = (home / "b" / "CLAUDE.md").read_text("utf-8")
-    assert f"@{vault.as_posix()}/agents/GLOBAL.md" in b and "{{BRAIN}}" not in b, b
+    assert f"@{vault.as_posix()}/agents/GLOBAL.md" in b, b
     assert vault.as_posix() in (home / "a" / "skills" / "handoff" / "SKILL.md").read_text("utf-8")
     assert not (home / "not-installed").exists()
+
+    # a second PC: clone to another folder, build there, and a note written on the first PC arrives
+    vault2 = tmp / "pc2" / "brain"
+    subprocess.run(["git", "clone", "-q", str(bare), str(vault2)], check=True)
+    brain.build(vault2)
+    assert "Demo session" in (vault2 / "agents" / "RECENT.md").read_text("utf-8")
+    (vault / "sessions" / "2026-01-09-one-later.md").write_text(
+        "---\ntype: session\nauthor: one · model-x\ncreated: 2026-01-09 09:00 +02:00\n---\n# Later session\n", "utf-8")
+    brain.build(vault)
+    brain.build(vault2)
+    assert "Later session" in (vault2 / "agents" / "RECENT.md").read_text("utf-8")
+    skill = (home / "a" / "skills" / "handoff" / "SKILL.md").read_text("utf-8")
+    assert vault2.as_posix() in skill and "{{BRAIN}}" not in skill, skill  # the path follows the PC that built last
     print("ok")
 finally:
     def writable(func, path, _):  # git marks its object files read-only on Windows

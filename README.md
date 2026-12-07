@@ -20,34 +20,68 @@ Works on Windows, macOS and Linux.
 ```sh
 git clone https://github.com/Lava1515/agent-brain
 cd agent-brain
-python brain.py init ~/brain          # any empty or new folder
+python brain.py init ~/my-brain       # any new folder; its name is your brain's name
 ```
+
+`init` does not turn the clone into your brain. It copies the template into the new folder and makes that folder its own git repo, with no link back to `agent-brain`.
+
+To back the brain up and share it between PCs, create an **empty private** repo on GitHub first and pass its address. The new brain is pushed there straight away:
+
+```sh
+python brain.py init ~/my-brain --remote git@github.com:you/my-brain.git
+```
+
+Keep that repo private: it will hold your notes.
 
 Then:
 
-1. Open `~/brain/brain.json` and keep the agents you use (see below).
-2. Open `~/brain/agents/GLOBAL.md` and add your own standing rules at the bottom. This file is what every agent is told.
-3. Run `python ~/brain/brain.py build`.
-4. In Obsidian: **Open folder as vault** and pick `~/brain`.
+1. Open `~/my-brain/brain.json` and keep the agents you use (see below).
+2. Open `~/my-brain/agents/GLOBAL.md` and add your own standing rules at the bottom. This file is what every agent is told.
+3. Run `python ~/my-brain/brain.py build`.
+4. In Obsidian: **Open folder as vault** and pick `~/my-brain`.
 
 The vault is self-contained after `init` (it gets its own copy of `brain.py`), so you can delete the clone.
 
 ## What `build` does
 
+- Commits a git snapshot of what the agents wrote. If the vault has a remote, it then pulls and pushes.
 - Rebuilds `agents/RECENT.md`: decisions and session notes from the last 14 days.
 - Rebuilds `agents/STALE.md`: your review queue (notes past their review date, superseded notes, old sessions, memory files missing from the index).
 - Wires every agent in `brain.json` (next section).
-- Commits a git snapshot of the vault.
 
 It never deletes or moves a note. Run it after you edit `GLOBAL.md` or `brain.json`. The handoff skill tells agents to run it when they finish, so most of the time you do not have to. To also run it on a schedule:
 
 ```sh
 # Linux / macOS, hourly (crontab -e)
-0 * * * * python3 ~/brain/brain.py build
+0 * * * * python3 ~/my-brain/brain.py build
 
 # Windows, hourly
 schtasks /Create /TN "Brain build" /SC HOURLY /TR "python C:\path\to\brain\brain.py build"
 ```
+
+## One brain on two PCs
+
+On the first PC, make the brain with `--remote` as shown above. If it already exists without one:
+
+```sh
+cd ~/my-brain
+git remote add origin git@github.com:you/my-brain.git
+python brain.py build
+```
+
+On the second PC:
+
+```sh
+git clone git@github.com:you/my-brain.git ~/my-brain
+python ~/my-brain/brain.py build
+```
+
+That build wires the second PC's agents. From then on every build on either PC pulls the other PC's notes and pushes its own. The folder may sit in a different place on each PC.
+
+- It is not live. A note reaches the other PC after a build on both sides, so schedule the hourly build on each PC.
+- `brain.json` is shared, so both PCs wire the same list of agents. An agent that is not installed on a PC is skipped there.
+- If both PCs change the same line between two builds, the pull fails and the build says so. Your notes stay committed on that PC; run `git pull --rebase` in the vault and fix the conflict by hand.
+- `agents/RECENT.md` and `agents/STALE.md` are rebuilt on each PC and are not synced.
 
 ## How agents are wired
 

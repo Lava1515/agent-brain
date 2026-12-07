@@ -1,6 +1,8 @@
 """Self-check: python test_brain.py. Builds a throwaway vault next to this file and wires two fake agents."""
 import json
+import os
 import shutil
+import stat
 import tempfile
 from pathlib import Path
 
@@ -36,4 +38,7 @@ try:
     assert not (home / "not-installed").exists()
     print("ok")
 finally:
-    shutil.rmtree(tmp, ignore_errors=True)
+    def writable(func, path, _):  # git marks its object files read-only on Windows
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    shutil.rmtree(tmp, onerror=writable)

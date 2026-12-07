@@ -1,7 +1,7 @@
 {
   "recent_days": 14,
   "agents": [
-    { "id": "claude", "file": "~/.claude/CLAUDE.md", "import": true, "skills": "~/.claude/skills" },
+    { "id": "claude", "file": "~/.claude/CLAUDE.md", "import": true, "skills": "~/.claude/skills", "hooks": "~/.claude/settings.json" },
     { "id": "codex", "file": "~/.codex/AGENTS.md" },
     { "id": "opencode", "file": "~/.config/opencode/AGENTS.md" },
     { "id": "gemini", "file": "~/.gemini/GEMINI.md" }

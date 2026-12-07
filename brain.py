@@ -56,6 +56,22 @@ def write_if_changed(path, text):
     path.write_text(text, "utf-8", newline="\n")
 
 
+def wire_hooks(settings, vault):
+    """Claude Code: sync at session start, and in the background after every reply. Other hooks are kept."""
+    command = f'"{Path(sys.executable).as_posix()}" "{vault.as_posix()}/brain.py" build'
+    try:
+        data = json.loads(settings.read_text("utf-8")) if settings.exists() else {}
+    except ValueError:
+        print(f"skipped hooks: {settings} is not plain JSON")
+        return
+    hooks = data.setdefault("hooks", {})
+    for event, extra in (("SessionStart", {"timeout": 60}), ("Stop", {"async": True})):
+        groups = [g for g in hooks.get(event, [])  # drop our old entry, keep everyone else's
+                  if not any(f"{vault.as_posix()}/brain.py" in h.get("command", "") for h in g.get("hooks", []))]
+        hooks[event] = groups + [{"hooks": [{"type": "command", "command": command, **extra}]}]
+    write_if_changed(settings, json.dumps(data, indent=2) + "\n")
+
+
 def day(text, fallback):
     try:
         return date.fromisoformat((text or "")[:10])
@@ -175,6 +191,9 @@ def build(vault, commit=True):
         else:
             new = (current.rstrip() + "\n\n" if current.strip() else "") + block + "\n"
         write_if_changed(target, new)
+
+        if agent.get("hooks"):
+            wire_hooks(Path(agent["hooks"]).expanduser(), vault)
 
         if agent.get("skills"):  # copy the vault's skills (plain copies, no links)
             for skill in (vault / "skills").glob("*/SKILL.md"):

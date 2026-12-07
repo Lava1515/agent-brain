@@ -18,9 +18,11 @@ try:
     (home / "a").mkdir(parents=True)
     (home / "b").mkdir()
     (home / "a" / "AGENTS.md").write_text("# my own rules\n", "utf-8")
+    (home / "b" / "settings.json").write_text(json.dumps(
+        {"model": "x", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}}), "utf-8")
     (vault / "brain.json").write_text(json.dumps({"agents": [
         {"id": "one", "file": str(home / "a" / "AGENTS.md"), "skills": str(home / "a" / "skills")},
-        {"id": "two", "file": str(home / "b" / "CLAUDE.md"), "import": True},
+        {"id": "two", "file": str(home / "b" / "CLAUDE.md"), "import": True, "hooks": str(home / "b" / "settings.json")},
         {"id": "absent", "file": str(home / "not-installed" / "AGENTS.md")},
     ]}), "utf-8")
     (vault / "sessions" / "2026-01-08-one-demo.md").write_text(
@@ -39,6 +41,11 @@ try:
     assert f"@{vault.as_posix()}/agents/GLOBAL.md" in b, b
     assert vault.as_posix() in (home / "a" / "skills" / "handoff" / "SKILL.md").read_text("utf-8")
     assert not (home / "not-installed").exists()
+    settings = json.loads((home / "b" / "settings.json").read_text("utf-8"))
+    stop = [h for g in settings["hooks"]["Stop"] for h in g["hooks"]]
+    assert settings["model"] == "x" and stop[0]["command"] == "echo mine", settings  # the owner's settings are kept
+    assert len(stop) == 2 and stop[1]["async"] is True and "brain.py" in stop[1]["command"], stop  # ours, once
+    assert len(settings["hooks"]["SessionStart"]) == 1, settings
 
     # a second PC: clone to another folder, build there, and a note written on the first PC arrives
     vault2 = tmp / "pc2" / "brain"

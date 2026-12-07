@@ -91,7 +91,7 @@ That build wires the second PC's agents. From then on every build on either PC p
 {
   "recent_days": 14,
   "agents": [
-    { "id": "claude", "file": "~/.claude/CLAUDE.md", "import": true, "skills": "~/.claude/skills" },
+    { "id": "claude", "file": "~/.claude/CLAUDE.md", "import": true, "skills": "~/.claude/skills", "hooks": "~/.claude/settings.json" },
     { "id": "codex", "file": "~/.codex/AGENTS.md" },
     { "id": "opencode", "file": "~/.config/opencode/AGENTS.md" },
     { "id": "gemini", "file": "~/.gemini/GEMINI.md" }
@@ -104,9 +104,17 @@ That build wires the second PC's agents. From then on every build on either PC p
 | `id` | The name the agent signs its notes with. Use one id per agent or per account, for example `opencode-glm`. |
 | `file` | The agent's global instruction file, the one it loads in every session. |
 | `import` | `true` for agents that can import other files with `@path` (Claude Code). The block then holds two import lines and stays current without a rebuild. |
+| `hooks` | Optional, Claude Code only. The path of its `settings.json`; `build` adds the two sync hooks described below. Remove the key if you do not want them. |
 | `skills` | Optional. A folder where the agent looks for skills; the vault's `skills/handoff` is copied there. |
 
 For each agent, `build` writes one block between `<!-- BRAIN:START ... -->` and `<!-- BRAIN:END -->` in that file. Everything you wrote outside the block is kept. The block holds the agent's id, the rules from `GLOBAL.md`, the memory index and the recent notes. An agent whose folder does not exist is skipped, so the default list is safe to leave as it is.
+
+**Sync hooks (Claude Code).** With the `hooks` key set, `build` adds two hooks to Claude Code's `settings.json` and keeps every hook and setting that is already there:
+
+- **When a session starts**: a build runs, so the other PC's notes are pulled before you begin.
+- **After every reply**: a build runs in the background, so new notes are committed and pushed without slowing the chat.
+
+The other agents have no hook wired by this tool. For them, notes sync on a handoff, on the scheduled build, or when you run a build yourself.
 
 **Adding another agent.** Find the file it reads in every session and add a line. Anything that reads `AGENTS.md` works the same way. For one project only, point `file` at that project's `AGENTS.md` instead of the global one.
 
@@ -116,7 +124,7 @@ For each agent, `build` writes one block between `<!-- BRAIN:START ... -->` and 
 { "autoMemoryDirectory": "/full/path/to/brain/memory" }
 ```
 
-**Removing it.** Delete the block from the agent's instruction file and remove the agent's line from `brain.json`.
+**Removing it.** Delete the block from the agent's instruction file and remove the agent's line from `brain.json`. For Claude Code, also delete the two hooks whose command runs `brain.py` from `settings.json`.
 
 ## What is in the vault
 
